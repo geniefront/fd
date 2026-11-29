@@ -1,0 +1,246 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 5a1f40c181fecb0a6216f42bed390b433be014c9..df75b565c1302996fbd6ff1fe3cb6a574243b3c8 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,3 +1,8 @@
++# Upcoming release
++
++## Features
++- Add `--exclude-extension` to exclude case-insensitive and compound extensions from search results.
++
+ # 10.5.2
+ 
+ ## Bugfixes
+diff --git a/README.md b/README.md
+index 2954d06da839bea56b803dc2a6e953388de94927..c7fc475dba1ec6146aa5d3d6b01b06dcfce2f668 100644
+--- a/README.md
++++ b/README.md
+@@ -112,6 +112,17 @@ src/lscolors/mod.rs
+ tests/testenv/mod.rs
+ ```
+ 
++To list JavaScript files while skipping minified bundles, combine the inclusion and
++exclusion filters:
++
++``` bash
++fd --type file --extension js --exclude-extension min.js
++```
++
++Repeat `--exclude-extension` for multiple suffixes. Like `--extension`, it matches
++extensions case-insensitively and accepts an optional leading dot. It filters result names
++without stopping traversal into directories.
++
+ ### Searching for a particular file name
+ 
+  To find files with exactly the provided search pattern, use the `-g` (or `--glob`) option:
+diff --git a/contrib/completion/_fd b/contrib/completion/_fd
+index b737f4ca5c89ee87cb4b5df6df27efabefc31481..861bd14533f3baca9e1ef1f6c69eada0278ba048 100644
+--- a/contrib/completion/_fd
++++ b/contrib/completion/_fd
+@@ -125,6 +125,7 @@ _fd() {
+     + filter-misc # filter search
+     '*'{-t+,--type=}"[filter search by type]:type:(($fd_types))"
+     '*'{-e+,--extension=}'[filter search by file extension]:extension'
++    '*--exclude-extension=[exclude results by file extension]:extension'
+     '*'{-E+,--exclude=}'[exclude files/directories that match the given glob pattern]:glob pattern'
+     '*'{-S+,--size=}'[limit search by file size]:size limit:->size'
+     '(-o --owner)'{-o+,--owner=}'[filter by owning user and/or group]:owner and/or group:->owner'
+diff --git a/doc/fd.1 b/doc/fd.1
+index 953583ed4382a3be46ae6406e4fc6a82113ad425..233a1e2c106fe912347a99103815ddb76a492695 100644
+--- a/doc/fd.1
++++ b/doc/fd.1
+@@ -272,6 +272,13 @@ By default, extension filters apply to both files and directories. Use
+ If you want to search for files without extension, you can use the regex '^[^.]+$'
+ as a normal search pattern.
+ .TP
++.BI "\-\-exclude-extension " ext
++Exclude result names ending in the extension
++.IR ext ,
++ignoring case and an optional leading dot. Compound extensions are supported.
++This option can be repeated. Exclusions take precedence over extension inclusions
++and do not stop traversal into matching directories.
++.TP
+ .BI "\-E, \-\-exclude " glob
+ Exclude files/directories that match the given glob pattern.
+ This overrides any other ignore logic.
+diff --git a/src/cli.rs b/src/cli.rs
+index 4cae4ef4fcd0e5a62eb0b5765dd72268d7577504..f1e2adac15f46caee0fa0e35a8d6151de4429409 100644
+--- a/src/cli.rs
++++ b/src/cli.rs
+@@ -410,6 +410,18 @@ pub struct Opts {
+     )]
+     pub extensions: Option<Vec<String>>,
+ 
++    /// Exclude results whose names end with this extension, case-insensitively.
++    /// A leading dot is optional, and compound extensions such as `min.js` are supported.
++    /// Repeat the option to exclude multiple extensions. Exclusions take precedence
++    /// over inclusions and do not stop traversal into matching directories.
++    #[arg(
++        long = "exclude-extension",
++        value_name = "ext",
++        help = "Exclude results by extension",
++        long_help
++    )]
++    pub exclude_extensions: Option<Vec<String>>,
++
+     /// Limit results based on the size of files using the format <+-><NUM><UNIT>.
+     ///    '+': file size must be greater than or equal to this
+     ///    '-': file size must be less than or equal to this
+diff --git a/src/config.rs b/src/config.rs
+index 58a1169a974291faa2da543bedd30e540035d40d..647caf8a9528a59c8c0cdaedaadbc55cd1c83115 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -84,6 +84,9 @@ pub struct Config {
+     /// The value (if present) will be a lowercase string without leading dots.
+     pub extensions: Option<RegexSet>,
+ 
++    /// Case-insensitive extension patterns that exclude matching result names.
++    pub exclude_extensions: Option<RegexSet>,
++
+     /// A format string to use to format results, similarly to exec
+     pub format: Option<FormatTemplate>,
+ 
+diff --git a/src/main.rs b/src/main.rs
+index 8c59e797f0fef86b35bb79c35b87bb6e318d2d7c..26818f9c8e4570fec5f332a791325c712dbf5120 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -249,6 +249,17 @@ fn check_path_separator_length(path_separator: Option<&str>) -> Result<()> {
+     }
+ }
+ 
++fn extension_filter(extensions: &[String]) -> Result<regex::bytes::RegexSet> {
++    let patterns = extensions
++        .iter()
++        .map(|ext| ext.trim_start_matches('.'))
++        .map(|ext| format!(r".\.{}$", regex::escape(ext)));
++
++    Ok(RegexSetBuilder::new(patterns)
++        .case_insensitive(true)
++        .build()?)
++}
++
+ fn construct_config(mut opts: Opts) -> Result<Config> {
+     let path_separator = opts
+         .path_separator
+@@ -329,16 +340,13 @@ fn construct_config(mut opts: Opts) -> Result<Config> {
+             .map(|values| FileTypes::from_types(values)),
+         extensions: opts
+             .extensions
+-            .as_ref()
+-            .map(|exts| {
+-                let patterns = exts
+-                    .iter()
+-                    .map(|e| e.trim_start_matches('.'))
+-                    .map(|e| format!(r".\.{}$", regex::escape(e)));
+-                RegexSetBuilder::new(patterns)
+-                    .case_insensitive(true)
+-                    .build()
+-            })
++            .as_deref()
++            .map(extension_filter)
++            .transpose()?,
++        exclude_extensions: opts
++            .exclude_extensions
++            .as_deref()
++            .map(extension_filter)
+             .transpose()?,
+         format: opts
+             .format
+diff --git a/src/walk.rs b/src/walk.rs
+index a21dcc778e24db9376fd0a90897da7f8f055b631..e5e70561b9cc9bfefa7f8120015bd8ebf53c371e 100644
+--- a/src/walk.rs
++++ b/src/walk.rs
+@@ -519,6 +519,13 @@ impl WorkerState {
+                     }
+                 }
+ 
++                if let Some(ref excluded) = config.exclude_extensions
++                    && let Some(name) = entry_path.file_name()
++                    && excluded.is_match(name.as_encoded_bytes())
++                {
++                    return WalkState::Continue;
++                }
++
+                 // Filter out unwanted file types.
+                 if let Some(ref file_types) = config.file_types
+                     && file_types.should_ignore(&entry)
+diff --git a/tests/tests.rs b/tests/tests.rs
+index 6787927d023f9451ed876332362f31c277af5065..7b52fc501cc05f21ae6fd3063bbb0edb144f978a 100644
+--- a/tests/tests.rs
++++ b/tests/tests.rs
+@@ -1713,6 +1713,75 @@ fn test_extension() {
+     te4.assert_output(&["--hidden", "--extension", ".hidden"], "test.hidden");
+ }
+ 
++#[test]
++fn test_exclude_extension_composes_with_inclusion() {
++    let te = TestEnv::new(
++        &[],
++        &[
++            "app.js",
++            "app.MIN.JS",
++            "app.min.js.map",
++            "app.test.js",
++            "notes.txt",
++        ],
++    );
++
++    te.assert_output(
++        &[
++            "--type",
++            "file",
++            "--extension",
++            "js",
++            "--extension",
++            "map",
++            "--exclude-extension",
++            ".min.js",
++            "--exclude-extension",
++            "MAP",
++        ],
++        "app.js
++        app.test.js",
++    );
++
++    te.assert_output(
++        &["--type", "file", "--exclude-extension", "min.js"],
++        "app.js
++        app.min.js.map
++        app.test.js
++        notes.txt",
++    );
++}
++
++#[test]
++fn test_exclude_extension_preserves_traversal_and_base_names() {
++    let te = TestEnv::new(
++        &["review.generated"],
++        &[
++            "review.generated/report.md",
++            ".generated",
++            "assets.TAR+GZ",
++            "assets.tarrrgz",
++            "Makefile",
++        ],
++    );
++
++    te.assert_output(
++        &[
++            "--hidden",
++            "--exclude-extension",
++            "generated",
++            "--exclude-extension",
++            "tar+gz",
++            "--glob",
++            "{review*,.generated,assets*,Makefile,report.md}",
++        ],
++        ".generated
++        Makefile
++        assets.tarrrgz
++        review.generated/report.md",
++    );
++}
++
+ /// No file extension (test for the pattern provided in the --help text)
+ #[test]
+ fn test_no_extension() {

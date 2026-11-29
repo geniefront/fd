@@ -1,0 +1,76 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "fd: build (locked)",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "build",
+        "--locked"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "fd: run extension tests",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "test",
+        "--locked",
+        "--test",
+        "tests",
+        "test_exclude_extension"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [
+        "$rustc"
+      ]
+    },
+    {
+      "label": "fd: check Rust formatting",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "fd: verify asset manifest",
+      "type": "process",
+      "command": "bash",
+      "args": [
+        ".workshop/verify-manifest.sh"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "fd: verify workshop",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "fd: check Rust formatting",
+        "fd: run extension tests",
+        "fd: build (locked)",
+        "fd: verify asset manifest"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

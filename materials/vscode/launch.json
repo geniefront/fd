@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "fd: debug extension exclusion",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/target/debug/fd",
+      "cwd": "${workspaceFolder}",
+      "args": [
+        "--no-ignore",
+        "--color",
+        "never",
+        "--threads",
+        "1",
+        "--type",
+        "file",
+        "--base-directory",
+        ".workshop/site",
+        "--extension",
+        "js",
+        "--extension",
+        "map",
+        "--exclude-extension",
+        ".min.js",
+        "--exclude-extension",
+        "MAP"
+      ],
+      "preLaunchTask": "fd: build (locked)",
+      "terminal": "integrated"
+    }
+  ]
+}
