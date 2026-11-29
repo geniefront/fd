@@ -410,6 +410,19 @@ pub struct Opts {
     )]
     pub extensions: Option<Vec<String>>,
 
+    /// Exclude resluts whose names end with this extension, case-insensitively.
+    /// A leading dot is optional, and compound extensions such as `min.js` are supported.
+    /// Repeat the option to exclude multiple extensions. Exclusions take precedence.
+    /// Repeat the option to exclude multiple extensions. Exclusions take precedence
+    /// over inclusions and do not stop traversal into matching directories.
+    #[arg(
+        long = "exclude-extension",
+        value_name = "ext",
+        help = "Exclude results by extension",
+        long_help
+    )]
+    pub exclude_extensions: Option<Vec<String>>,
+
     /// Limit results based on the size of files using the format <+-><NUM><UNIT>.
     ///    '+': file size must be greater than or equal to this
     ///    '-': file size must be less than or equal to this

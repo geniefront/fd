@@ -1788,6 +1788,75 @@ fn test_extension() {
     te4.assert_output(&["--hidden", "--extension", ".hidden"], "test.hidden");
 }
 
+#[test]
+fn test_exclude_extension_compose_with_inclusion() {
+    let te = TestEnv::new(
+        &[],
+        &[
+            "app.js",
+            "app.MIN.JS",
+            "app.min.js.map",
+            "app.test.js",
+            "notes.txt",
+        ],
+    );
+
+    te.assert_output(
+        &[
+            "--type",
+            "file",
+            "--extension",
+            "js",
+            "--extension",
+            "map",
+            "--exclude-extension",
+            ".min.js",
+            "--exclude-extension",
+            "MAP",
+        ],
+        "app.js
+        app.test.js",
+    );
+
+    te.assert_output(
+        &["--type", "file", "--exclude-extension", "min.js"],
+        "app.js
+        app.min.js.map
+        app.test.js
+        notes.txt",
+    );
+}
+
+#[test]
+fn test_exclude_extension_preserves_traversal_and_base_names() {
+    let te = TestEnv::new(
+        &["review.generated"],
+        &[
+            "review.generated/report.md",
+            ".generated",
+            "assets.TAR+GZ",
+            "assets.tarrrgz",
+            "Makefile",
+        ],
+    );
+
+    te.assert_output(
+        &[
+            "--hidden",
+            "--exclude-extension",
+            "generated",
+            "--exclude-extension",
+            "tar+gz",
+            "--glob",
+            "{review*,.generated,assets*,Makefile,report.md}",
+        ],
+        ".generated
+        Makefile
+        assets.tarrrgz
+        review.generated/report.md",
+    );
+}
+
 /// No file extension (test for the pattern provided in the --help text)
 #[test]
 fn test_no_extension() {

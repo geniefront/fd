@@ -84,6 +84,9 @@ pub struct Config {
     /// The value (if present) will be a lowercase string without leading dots.
     pub extensions: Option<RegexSet>,
 
+    /// Case-insensitive extension patterns that exclude patterns that exclude matching result names.
+    pub exclude_extensions: Option<RegexSet>,
+    
     /// A format string to use to format results, similarly to exec
     pub format: Option<FormatTemplate>,
 

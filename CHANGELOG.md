@@ -14,6 +14,11 @@
 
 ## Other
 
+# Upcoming release
+
+## Features
+- Add `--exclude-extension' to exclude case-insensitive and compound extensions from search results.
+
 # 10.5.2
 
 ## Bugfixes

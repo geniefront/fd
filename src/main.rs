@@ -249,6 +249,16 @@ fn check_path_separator_length(path_separator: Option<&str>) -> Result<()> {
     }
 }
 
+fn extension_filter(extensions: &[String]) -> Result<regex::bytes::RegexSet> {
+    let patterns = extensions
+        .iter()
+        .map(|ext| ext.trim_start_matches('.'))
+        .map(|ext| format!(r".\.{}$", regex::escape(ext)));
+    Ok(RegexSetBuilder::new(patterns)
+        .case_insensitive(true)
+        .build()?)
+}
+
 fn construct_config(mut opts: Opts) -> Result<Config> {
     let path_separator = opts
         .path_separator
@@ -329,16 +339,13 @@ fn construct_config(mut opts: Opts) -> Result<Config> {
             .map(|values| FileTypes::from_types(values)),
         extensions: opts
             .extensions
-            .as_ref()
-            .map(|exts| {
-                let patterns = exts
-                    .iter()
-                    .map(|e| e.trim_start_matches('.'))
-                    .map(|e| format!(r".\.{}$", regex::escape(e)));
-                RegexSetBuilder::new(patterns)
-                    .case_insensitive(true)
-                    .build()
-            })
+            .as_deref()
+            .map(extension_filter)
+            .transpose()?,
+        exclude_extensions: opts
+            .exclude_extensions
+            .as_deref()
+            .map(extension_filter)
             .transpose()?,
         format: opts
             .format

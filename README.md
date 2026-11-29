@@ -112,6 +112,17 @@ src/lscolors/mod.rs
 tests/testenv/mod.rs
 ```
 
+To list JavaScript files while skipping minified bundles, combine the inclusion and
+exclusion filters:
+
+```bash
+fd --type file --extension js --exclude-extersion min.js
+```
+Repeat `--exclude-extension` for multiple suffixes. Like `--extension, it matches
+extensions case-insensitively and accepts an optional leading dot. It filters result names
+without stopping traversal into directories.
+
+
 ### Searching for a particular file name
 
  To find files with exactly the provided search pattern, use the `-g` (or `--glob`) option:

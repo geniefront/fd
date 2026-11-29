@@ -273,6 +273,13 @@ By default, extension filters apply to both files and directories. Use
 If you want to search for files without extension, you can use the regex '^[^.]+$'
 as a normal search pattern.
 .TP
+.BI "\-\-exclude-extension " ext
+Exclude result names ending in the extension
+.IR ext ,
+ignoring case and an optional leading dot. Compound extensions are supported.
+This option can be repeated. Exclusions take precedence over extension inclusions
+and do not stop traversal in to matching directories.
+.TP
 .BI "\-E, \-\-exclude " glob
 Exclude files/directories that match the given glob pattern.
 This overrides any other ignore logic.

@@ -518,7 +518,12 @@ impl WorkerState {
                         return WalkState::Continue;
                     }
                 }
-
+                if let Some(ref excluded) = config.exclude_extensions
+                    && let Some(name) = entry_path.file_name()
+                    && excluded.is_match(name.as_encoded_bytes())
+                {
+                    return WalkState::Continue;
+                }
                 // Filter out unwanted file types.
                 if let Some(ref file_types) = config.file_types
                     && file_types.should_ignore(&entry)

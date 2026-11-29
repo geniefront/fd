@@ -1,2 +1,0 @@
-assets/admin.js
-assets/app.js
